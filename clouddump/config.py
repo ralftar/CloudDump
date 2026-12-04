@@ -67,7 +67,8 @@ TARGET_KEYS = {
              "delete_destination", "exclude", "info_delimiter"},
     "kopia": {"source", "endpoint", "bucket", "prefix", "region", "disable_tls",
               "access_key", "secret_key", "password",
-              "keep_latest", "keep_daily", "keep_weekly", "keep_monthly", "keep_annual"},
+              "keep_latest", "keep_daily", "keep_weekly", "keep_monthly", "keep_annual",
+              "object_lock_mode", "object_lock_days"},
 }
 
 
@@ -250,7 +251,8 @@ def validate_jobs(jobs):
             "rsync": ("targets", ["ssh_port", "min_age_days"]),
             "imap": ("accounts", ["port"]),
             "kopia": ("repositories", ["keep_latest", "keep_daily",
-                                       "keep_weekly", "keep_monthly", "keep_annual"]),
+                                       "keep_weekly", "keep_monthly", "keep_annual",
+                                       "object_lock_days"]),
         }
         if job_type in _TARGET_BOOLS:
             coll, fields = _TARGET_BOOLS[job_type]
@@ -405,6 +407,21 @@ def validate_jobs(jobs):
                 if source and not source.startswith("/"):
                     log.error("Source '%s' for repository '%s' in job ID %s must be an "
                               "absolute path.", source, bucket, job_id)
+                    errors += 1
+                mode, days = repo.get("object_lock_mode"), repo.get("object_lock_days")
+                if (mode is None) != (days is None):
+                    log.error("Fields 'object_lock_mode' and 'object_lock_days' for repository "
+                              "'%s' in job ID %s go together: give both or neither.", bucket, job_id)
+                    errors += 1
+                if mode is not None and mode not in ("GOVERNANCE", "COMPLIANCE"):
+                    log.error("Invalid object_lock_mode '%s' for repository '%s' in job ID %s. "
+                              "Must be GOVERNANCE or COMPLIANCE.", mode, bucket, job_id)
+                    errors += 1
+                # Kopia's full maintenance runs daily and extends the locks; a
+                # lock shorter than two days would lapse between two runs.
+                if isinstance(days, int) and not isinstance(days, bool) and days < 2:
+                    log.error("Field 'object_lock_days' for repository '%s' in job ID %s must be "
+                              "at least 2, got %d.", bucket, job_id, days)
                     errors += 1
                 for key in KEEP_KEYS:
                     val = repo.get(key)

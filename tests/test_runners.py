@@ -1276,6 +1276,51 @@ class TestKopiaRunner:
         assert "--keep-monthly=12" in policy
         assert not any(a.startswith("--keep-weekly") for a in policy)
 
+    def test_object_lock_applied_every_run(self, monkeypatch, tmp_path, _tmp_logfile):
+        src = tmp_path / "data"
+        src.mkdir()
+        target = self._cfg(str(src), object_lock_mode="GOVERNANCE", object_lock_days=365)
+        rc, calls = self._run(monkeypatch, tmp_path, target, _tmp_logfile)
+
+        assert rc == 0
+        params = next(c[0] for c in calls if c[0][1:3] == ["repository", "set-parameters"])
+        assert "--retention-mode=GOVERNANCE" in params
+        assert "--retention-period=8760h" in params
+        assert any("--extend-object-locks=true" in c[0] for c in calls if c[0][1:3] == ["maintenance", "set"])
+        steps = [c[0][1:3] for c in calls]
+        assert steps.index(["repository", "set-parameters"]) < steps.index(["snapshot", "create"])
+
+    def test_object_lock_on_create(self, monkeypatch, tmp_path, _tmp_logfile):
+        src = tmp_path / "data"
+        src.mkdir()
+        target = self._cfg(str(src), object_lock_mode="COMPLIANCE", object_lock_days=30)
+        rc, calls = self._run(monkeypatch, tmp_path, target, _tmp_logfile,
+                              fail=[("repository", "connect")])
+
+        assert rc == 0
+        create = next(c[0] for c in calls if c[0][1:3] == ["repository", "create"])
+        assert "--retention-mode=COMPLIANCE" in create
+        assert "--retention-period=720h" in create
+
+    def test_no_object_lock_without_config(self, monkeypatch, tmp_path, _tmp_logfile):
+        src = tmp_path / "data"
+        src.mkdir()
+        rc, calls = self._run(monkeypatch, tmp_path, self._cfg(str(src)), _tmp_logfile)
+
+        assert rc == 0
+        assert not any(c[0][1:3] == ["repository", "set-parameters"] for c in calls)
+
+    def test_object_lock_failure_stops_before_snapshot(self, monkeypatch, tmp_path, _tmp_logfile):
+        """A shortened lock or compliance turned back to governance: Kopia refuses."""
+        src = tmp_path / "data"
+        src.mkdir()
+        target = self._cfg(str(src), object_lock_mode="GOVERNANCE", object_lock_days=7)
+        rc, calls = self._run(monkeypatch, tmp_path, target, _tmp_logfile,
+                              fail=[("repository", "set-parameters")])
+
+        assert rc == 1
+        assert not any(c[0][1:3] == ["snapshot", "create"] for c in calls)
+
     def test_snapshot_failure_stops_before_maintenance(self, monkeypatch, tmp_path, _tmp_logfile):
         src = tmp_path / "data"
         src.mkdir()

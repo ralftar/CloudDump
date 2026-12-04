@@ -208,7 +208,13 @@
         "keep_daily": { "type": "integer", "minimum": 1, "description": "Daily snapshots to keep (Kopia default: 7)." },
         "keep_weekly": { "type": "integer", "minimum": 1, "description": "Weekly snapshots to keep (Kopia default: 4)." },
         "keep_monthly": { "type": "integer", "minimum": 1, "description": "Monthly snapshots to keep (Kopia default: 24)." },
-        "keep_annual": { "type": "integer", "minimum": 1, "description": "Yearly snapshots to keep (Kopia default: 3)." }
+        "keep_annual": { "type": "integer", "minimum": 1, "description": "Yearly snapshots to keep (Kopia default: 3)." },
+        "object_lock_mode": { "type": "string", "enum": ["GOVERNANCE", "COMPLIANCE"], "description": "S3 Object Lock mode for every blob Kopia writes. The bucket must have Object Lock enabled." },
+        "object_lock_days": { "type": "integer", "minimum": 2, "description": "Days each blob is locked after it is written or last extended." }
+      },
+      "dependentRequired": {
+        "object_lock_mode": ["object_lock_days"],
+        "object_lock_days": ["object_lock_mode"]
       },
       "additionalProperties": false
     }
