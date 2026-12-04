@@ -402,14 +402,21 @@ Proton plan.
   repository with a key derived from it; without it the repository cannot be read.
 - `keep_latest`, `keep_daily`, `keep_weekly`, `keep_monthly`, `keep_annual`:
   how many snapshots Kopia keeps (Kopia's defaults: 10, 7, 4, 24 and 3).
+- `object_lock_mode`, `object_lock_days`: lock every blob Kopia writes under S3
+  Object Lock, in `GOVERNANCE` or `COMPLIANCE` mode, for this many days. Both
+  or neither. The bucket must have Object Lock enabled. Applied on every run,
+  so a change takes effect on the next one; full maintenance extends the lock
+  on everything a kept snapshot still uses. A lock can be lengthened, and
+  governance turned into compliance, but not the reverse: Kopia refuses, and
+  the job fails.
 - `disable_tls`: plain HTTP to the endpoint, for a local test server only (default: `false`).
 
 Each run connects to the repository, or creates it when the bucket holds none.
 Kopia refuses to create a repository over existing data, so a wrong password or
 key fails the job instead of starting a second repository. A repository created
 beforehand with the Kopia CLI, with whatever options it needs, is used as it is.
-The run then applies the `keep_*` policy, takes the snapshot, and runs Kopia's
-full maintenance.
+The run then applies the object lock and the `keep_*` policy, takes the
+snapshot, and runs Kopia's full maintenance.
 
 Jobs run in config order, so a `kopia` job listed after other jobs snapshots
 what they wrote in the same run.

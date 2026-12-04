@@ -750,6 +750,21 @@ def test_kopia_relative_source_rejected():
     assert errors == 1
 
 
+def test_kopia_object_lock_valid():
+    errors, _ = validate_jobs([_kopia_job(object_lock_mode="GOVERNANCE", object_lock_days=365)])
+    assert errors == 0
+
+
+def test_kopia_object_lock_needs_both_keys():
+    errors, _ = validate_jobs([_kopia_job(object_lock_mode="GOVERNANCE")])
+    assert errors
+
+
+def test_kopia_object_lock_mode_checked():
+    errors, _ = validate_jobs([_kopia_job(object_lock_mode="governance", object_lock_days=7)])
+    assert errors
+
+
 def test_kopia_unknown_key_rejected():
     errors, _ = validate_jobs([_kopia_job(retention="7d")])
     assert errors == 1

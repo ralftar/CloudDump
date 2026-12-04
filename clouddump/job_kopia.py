@@ -25,6 +25,19 @@ _IDENTITY = ["--override-username=clouddump", "--override-hostname=clouddump"]
 KEEP_KEYS = ("keep_latest", "keep_daily", "keep_weekly", "keep_monthly", "keep_annual")
 
 
+def _object_lock_args(target):
+    """Kopia's flags for locking each blob it writes, or none without a lock.
+
+    The bucket must have Object Lock enabled. Kopia takes the period as a
+    duration, so the days are given in hours.
+    """
+    mode = cfg(target, "object_lock_mode")
+    days = cfg(target, "object_lock_days")
+    if not mode or not days:
+        return []
+    return [f"--retention-mode={mode}", f"--retention-period={int(days) * 24}h"]
+
+
 def repository_label(target):
     """Where the repository is, as endpoint/bucket[/prefix], for reports."""
     parts = [cfg(target, "endpoint") or "?", cfg(target, "bucket") or "?"]
@@ -87,8 +100,8 @@ def run_kopia_snapshot(target, logfile_path):
     Connects to the repository, or creates it when the storage holds none:
     Kopia refuses to create a repository over existing data, so a wrong
     password or key fails rather than starting a second repository beside the
-    first. Then sets the retention policy, takes the snapshot and runs full
-    maintenance.
+    first. Then sets the object lock and the retention policy, takes the
+    snapshot and runs full maintenance.
     """
     source = cfg(target, "source")
     bucket = cfg(target, "bucket")
@@ -115,12 +128,22 @@ def run_kopia_snapshot(target, logfile_path):
         log.info("Connecting to Kopia repository", extra=extra)
     if not connected and kopia("repository", "connect", *storage, *_IDENTITY) != 0:
         log.info("No repository to connect to; creating one", extra=extra)
-        if kopia("repository", "create", *storage, *_IDENTITY) != 0:
+        if kopia("repository", "create", *storage, *_object_lock_args(target), *_IDENTITY) != 0:
             log.error("Could not connect to or create the Kopia repository", extra=extra)
             return 1
 
     # Maintenance runs only on the client that owns it; this one does.
     steps = [["maintenance", "set", "--owner=me"]]
+    lock = _object_lock_args(target)
+    if lock:
+        # Applied on every run, so the configuration is what the repository
+        # holds: a changed mode or period takes effect on the next run. A lock
+        # can be lengthened and governance turned into compliance, never the
+        # reverse; Kopia refuses that, and the job fails. Full maintenance then
+        # extends the lock on every blob a kept snapshot still uses, so what is
+        # kept stays locked rather than only what was written last.
+        steps.append(["repository", "set-parameters", *lock])
+        steps.append(["maintenance", "set", "--extend-object-locks=true"])
     keep = [f"--{k.replace('_', '-')}={target[k]}" for k in KEEP_KEYS if k in target]
     if keep:
         steps.append(["policy", "set", "--global", *keep])
