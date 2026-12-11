@@ -406,9 +406,9 @@ Proton plan.
   Object Lock, in `GOVERNANCE` or `COMPLIANCE` mode, for this many days. Both
   or neither. The bucket must have Object Lock enabled. Applied on every run,
   so a change takes effect on the next one; full maintenance extends the lock
-  on everything a kept snapshot still uses. A lock can be lengthened, and
-  governance turned into compliance, but not the reverse: Kopia refuses, and
-  the job fails.
+  on everything a kept snapshot still uses. S3 lets a lock be lengthened in the
+  same mode and nothing else, so on an existing repository a change of mode
+  leaves maintenance failing until the earlier locks run out.
 - `disable_tls`: plain HTTP to the endpoint, for a local test server only (default: `false`).
 
 Each run connects to the repository, or creates it when the bucket holds none.

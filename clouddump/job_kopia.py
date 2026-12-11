@@ -137,11 +137,12 @@ def run_kopia_snapshot(target, logfile_path):
     lock = _object_lock_args(target)
     if lock:
         # Applied on every run, so the configuration is what the repository
-        # holds: a changed mode or period takes effect on the next run. A lock
-        # can be lengthened and governance turned into compliance, never the
-        # reverse; Kopia refuses that, and the job fails. Full maintenance then
-        # extends the lock on every blob a kept snapshot still uses, so what is
-        # kept stays locked rather than only what was written last.
+        # holds: a changed mode or period applies to blobs written from the
+        # next run on. Full maintenance then extends the lock on every blob a
+        # kept snapshot still uses, so what is kept stays locked rather than
+        # only what was written last. S3 lets that extension lengthen a lock in
+        # the same mode, nothing else: on blobs locked in governance before a
+        # change to compliance, maintenance fails until those locks run out.
         steps.append(["repository", "set-parameters", *lock])
         steps.append(["maintenance", "set", "--extend-object-locks=true"])
     keep = [f"--{k.replace('_', '-')}={target[k]}" for k in KEEP_KEYS if k in target]

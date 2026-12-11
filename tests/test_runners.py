@@ -1311,7 +1311,7 @@ class TestKopiaRunner:
         assert not any(c[0][1:3] == ["repository", "set-parameters"] for c in calls)
 
     def test_object_lock_failure_stops_before_snapshot(self, monkeypatch, tmp_path, _tmp_logfile):
-        """A shortened lock or compliance turned back to governance: Kopia refuses."""
+        """Kopia cannot set the lock parameters: the job stops before the snapshot."""
         src = tmp_path / "data"
         src.mkdir()
         target = self._cfg(str(src), object_lock_mode="GOVERNANCE", object_lock_days=7)
