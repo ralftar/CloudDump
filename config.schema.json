@@ -86,7 +86,7 @@
         "id": { "type": "string", "minLength": 1, "description": "Unique job identifier." },
         "type": {
           "type": "string",
-          "enum": ["azstorage", "pgsql", "github", "rsync", "imap", "kopia"],
+          "enum": ["azstorage", "pgsql", "github", "rsync", "imap", "kopia", "s3"],
           "description": "Job type."
         },
         "enabled": { "type": "boolean", "default": true, "description": "Skip the job when false. Still validated at startup." },
@@ -100,7 +100,8 @@
         "organizations": { "type": "array", "items": { "$ref": "#/$defs/github_org" } },
         "targets": { "type": "array", "items": { "$ref": "#/$defs/rsync_target" } },
         "accounts": { "type": "array", "items": { "$ref": "#/$defs/imap_account" } },
-        "repositories": { "type": "array", "items": { "$ref": "#/$defs/kopia_repository" } }
+        "repositories": { "type": "array", "items": { "$ref": "#/$defs/kopia_repository" } },
+        "buckets": { "type": "array", "items": { "$ref": "#/$defs/s3_bucket" } }
       },
       "allOf": [
         { "if": { "properties": { "type": { "const": "azstorage" } } }, "then": { "required": ["blobstorages"] } },
@@ -108,7 +109,8 @@
         { "if": { "properties": { "type": { "const": "github" } } }, "then": { "required": ["organizations"] } },
         { "if": { "properties": { "type": { "const": "rsync" } } }, "then": { "required": ["targets"] } },
         { "if": { "properties": { "type": { "const": "imap" } } }, "then": { "required": ["accounts"] } },
-        { "if": { "properties": { "type": { "const": "kopia" } } }, "then": { "required": ["repositories"] } }
+        { "if": { "properties": { "type": { "const": "kopia" } } }, "then": { "required": ["repositories"] } },
+        { "if": { "properties": { "type": { "const": "s3" } } }, "then": { "required": ["buckets"] } }
       ]
     },
     "azure_blob": {
@@ -118,6 +120,22 @@
         "source": { "type": "string", "pattern": "^https://", "description": "Azure Blob URL with SAS token." },
         "destination": { "type": "string", "description": "Local backup directory." },
         "delete_destination": { "type": "boolean", "default": true }
+      },
+      "additionalProperties": false
+    },
+    "s3_bucket": {
+      "type": "object",
+      "required": ["endpoint", "bucket", "access_key", "secret_key", "destination"],
+      "properties": {
+        "endpoint": { "type": "string", "pattern": "^[a-zA-Z0-9.:-]+$", "description": "S3 endpoint host, without scheme (e.g. s3.eu-north-1.amazonaws.com)." },
+        "bucket": { "type": "string", "minLength": 3, "description": "S3 bucket." },
+        "prefix": { "type": "string", "description": "Only the files under this key prefix." },
+        "region": { "type": "string", "description": "S3 region, where the provider needs one." },
+        "disable_tls": { "type": "boolean", "default": false, "description": "Plain HTTP to the endpoint. For a local test server only." },
+        "access_key": { "type": "string", "description": "S3 access key ID." },
+        "secret_key": { "type": "string", "description": "S3 secret access key." },
+        "destination": { "type": "string", "description": "Local backup directory." },
+        "delete_destination": { "type": "boolean", "default": true, "description": "Mirror mode: delete local files that are gone from the bucket." }
       },
       "additionalProperties": false
     },

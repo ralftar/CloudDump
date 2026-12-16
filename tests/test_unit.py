@@ -676,6 +676,7 @@ def test_schema_matches_allowed_keys():
     ref_for = {
         "azstorage": "azure_blob", "pgsql": "db_server", "github": "github_org",
         "rsync": "rsync_target", "imap": "imap_account", "kopia": "kopia_repository",
+        "s3": "s3_bucket",
     }
     for job_type, def_name in ref_for.items():
         assert set(defs[def_name]["properties"]) == TARGET_KEYS[job_type], job_type
@@ -738,6 +739,23 @@ def _kopia_job(**repo_over):
 def test_kopia_job_valid():
     errors, _ = validate_jobs([_kopia_job(keep_daily=14)])
     assert errors == 0
+
+
+def _s3_job(**over):
+    bucket = {"endpoint": "s3.example.com", "bucket": "photos", "access_key": "k",
+              "secret_key": "s"}
+    bucket.update(over)
+    return _job(type="s3", buckets=[bucket])
+
+
+def test_s3_job_valid():
+    errors, _ = validate_jobs([_s3_job(prefix="2026", delete_destination=False)])
+    assert errors == 0
+
+
+def test_s3_unknown_key_and_unsafe_destination_rejected():
+    assert validate_jobs([_s3_job(container="photos")])[0] > 0
+    assert validate_jobs([_s3_job(destination="/etc")])[0] > 0
 
 
 def test_kopia_keep_zero_rejected():

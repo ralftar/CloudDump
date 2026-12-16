@@ -85,7 +85,7 @@ kubectl exec deploy/clouddump -- kill -USR1 1
 | Key | Required | Default | Description |
 |-----|----------|---------|-------------|
 | `id` | Yes | — | Unique job identifier |
-| `type` | Yes | — | `azstorage`, `pgsql`, `github`, `rsync`, `imap`, or `kopia` |
+| `type` | Yes | — | `azstorage`, `pgsql`, `github`, `rsync`, `imap`, `kopia`, or `s3` |
 | `enabled` | No | `true` | Skip the job when `false`. Still validated at startup. |
 | `timeout` | No | `604800` (7 days) | Job timeout in seconds |
 | `retries` | No | `3` | Number of attempts on failure |
@@ -97,7 +97,7 @@ again. A crash (as opposed to a target reporting failure) says nothing about
 what got through, so it retries the whole job.
 
 Plus type-specific fields (`blobstorages`, `servers`, `organizations`,
-`targets`, `accounts`, `repositories`) — see below.
+`targets`, `accounts`, `repositories`, `buckets`) — see below.
 
 ## Azure Blob Storage
 
@@ -117,6 +117,37 @@ Plus type-specific fields (`blobstorages`, `servers`, `organizations`,
 ```
 
 The source URL includes the SAS token for authentication.
+
+## S3 bucket
+
+```json
+{
+  "type": "s3",
+  "id": "my-s3-job",
+
+  "buckets": [
+    {
+      "endpoint": "s3.example.com",
+      "bucket": "my-bucket",
+      "access_key": "...",
+      "secret_key": "...",
+      "destination": "/mnt/clouddump/s3/my-bucket",
+      "delete_destination": true
+    }
+  ]
+}
+```
+
+- `endpoint`: S3 endpoint host, without `https://` (required).
+- `bucket`: S3 bucket (required).
+- `access_key`, `secret_key`: S3 credentials (required). Listing the bucket and
+  reading its objects is all they need.
+- `destination`: local directory (required).
+- `prefix`, `region`: only the files under a key prefix, and region, where needed.
+- `delete_destination`: delete local files that are gone from the bucket
+  (default: `true`). An emptied bucket then empties the local copy too; with
+  `false` a file once copied stays.
+- `disable_tls`: plain HTTP to the endpoint, for a local test server only (default: `false`).
 
 ## PostgreSQL
 

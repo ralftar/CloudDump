@@ -10,6 +10,22 @@ services:
       timeout: 5s
       retries: 5
 
+  # rclone serves a directory as S3; the image under test carries it.
+  s3:
+    image: clouddump:integration-test
+    command:
+      - sh
+      - -c
+      - |
+        mkdir -p /tmp/s3/photos/2026 &&
+        echo one > /tmp/s3/photos/one.txt && echo two > /tmp/s3/photos/2026/two.txt &&
+        exec rclone serve s3 --addr :9000 --auth-key testkey,testsecret /tmp/s3
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s -o /dev/null http://localhost:9000/"]
+      interval: 2s
+      timeout: 5s
+      retries: 10
+
   mailpit:
     image: axllent/mailpit
     ports:

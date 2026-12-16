@@ -7,6 +7,7 @@ from clouddump.job_github import run_github_backup
 from clouddump.job_rsync import run_rsync_sync
 from clouddump.job_imap import run_imap_sync
 from clouddump.job_kopia import repository_label, run_kopia_snapshot
+from clouddump.job_s3 import bucket_label, run_s3_sync
 
 _RUNNERS = {
     "azstorage": ("blobstorages", run_az_sync),
@@ -15,6 +16,7 @@ _RUNNERS = {
     "rsync": ("targets", run_rsync_sync),
     "imap": ("accounts", run_imap_sync),
     "kopia": ("repositories", run_kopia_snapshot),
+    "s3": ("buckets", run_s3_sync),
 }
 
 # For the per-target summary at the end of each attempt. The field we read is
@@ -31,6 +33,8 @@ _TARGET_LABEL_FIELDS = {
 def _target_label(target, job_type):
     if job_type == "kopia":
         return repository_label(target)
+    if job_type == "s3":
+        return bucket_label(target)
     field = _TARGET_LABEL_FIELDS.get(job_type)
     if not field:
         return "?"

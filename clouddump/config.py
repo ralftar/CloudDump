@@ -10,6 +10,7 @@ import urllib.parse
 from clouddump import cfg, log, validate_backup_path
 from clouddump.cron import validate_cron
 from clouddump.job_kopia import KEEP_KEYS, readonly_connect, repository_label
+from clouddump.job_s3 import REQUIRED_KEYS, bucket_label, rclone_env, source_arg
 
 
 VALID_GITHUB_ACCOUNT_TYPES = {"org", "user"}
@@ -18,7 +19,7 @@ VALID_GITHUB_ACCOUNT_TYPES = {"org", "user"}
 VALID_SMTP_SECURITY = {"ssl", "starttls", "none"}
 VALID_LOG_FORMATS = {"text", "json"}
 CONFIG_FILE = "/config/config.json"
-VALID_JOB_TYPES = {"azstorage", "pgsql", "github", "rsync", "imap", "kopia"}
+VALID_JOB_TYPES = {"azstorage", "pgsql", "github", "rsync", "imap", "kopia", "s3"}
 _VALID_TABLE_FILTER_KEYS = {"tables_included", "tables_excluded"}
 VALID_IMAP_TLS = {"ssl", "starttls", "none"}
 
@@ -51,6 +52,7 @@ JOB_COLLECTIONS = {
     "rsync": "targets",
     "imap": "accounts",
     "kopia": "repositories",
+    "s3": "buckets",
 }
 
 TARGET_KEYS = {
@@ -69,6 +71,8 @@ TARGET_KEYS = {
               "access_key", "secret_key", "password",
               "keep_latest", "keep_daily", "keep_weekly", "keep_monthly", "keep_annual",
               "object_lock_mode", "object_lock_days"},
+    "s3": {"endpoint", "bucket", "prefix", "region", "disable_tls", "access_key",
+           "secret_key", "destination", "delete_destination"},
 }
 
 
@@ -97,6 +101,7 @@ TOOL_REQUIREMENTS = {
     "rsync": ["rsync", "ssh"],
     "imap": ["mbsync", "curl"],
     "kopia": ["kopia"],
+    "s3": ["rclone"],
 }
 
 
@@ -245,6 +250,7 @@ def validate_jobs(jobs):
             "rsync": ("targets", ["delete_destination", "delete_excluded"]),
             "imap": ("accounts", ["delete_destination"]),
             "kopia": ("repositories", ["disable_tls"]),
+            "s3": ("buckets", ["disable_tls", "delete_destination"]),
         }
         _TARGET_INTS = {
             "pgsql": ("servers", ["port", "db_retries"]),
@@ -280,6 +286,7 @@ def validate_jobs(jobs):
             "github": ("organizations", "destination"),
             "rsync": ("targets", "destination"),
             "imap": ("accounts", "destination"),
+            "s3": ("buckets", "destination"),
         }
         if job_type in path_keys:
             collection_key, field = path_keys[job_type]
@@ -689,6 +696,20 @@ def _verify_kopia(job, job_id, results):
                         env=env, timeout=60, ok_error="repository not initialized")
 
 
+def _verify_s3(job, job_id, results):
+    """Verify each S3 bucket can be listed with its key (warn only).
+
+    Lists the top level with rclone itself, so the probe takes the same path
+    as the job.
+    """
+    for target in cfg(job, "buckets", []):
+        if not all(cfg(target, k) for k in REQUIRED_KEYS):
+            continue
+        _run_verify(["rclone", "lsf", "--max-depth=1", "--retries=1", source_arg(target)],
+                    f"S3 bucket {bucket_label(target)}", job_id, results,
+                    env=rclone_env(target), timeout=60)
+
+
 def verify_connectivity(jobs):
     """Run connectivity checks for all jobs (warn only).
 
@@ -723,5 +744,8 @@ def verify_connectivity(jobs):
 
         if job_type == "kopia":
             _verify_kopia(job, job_id, results)
+
+        if job_type == "s3":
+            _verify_s3(job, job_id, results)
 
     return results
