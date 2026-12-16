@@ -101,11 +101,6 @@ def run_pg_dump(server, logfile_path):
     log.info("Dumping PostgreSQL server", extra={"host": host, "port": int(port), "destination": backuppath})
     log.debug("Username: %s, compress: %s", user, compress)
 
-    all_dbs = _list_databases(host, port, user, password)
-    if all_dbs is None:
-        log.error("Failed to query database list from %s.", host)
-        return 1
-
     # Determine which databases to back up
     configured_dbs = []
     db_table_configs = {}
@@ -119,7 +114,13 @@ def run_pg_dump(server, logfile_path):
         log.info("Using explicitly configured databases: %s", " ".join(configured_dbs))
         databases_to_backup = configured_dbs
     else:
+        # Only a server dumped whole is listed: the list is read from the database postgres,
+        # which a managed server may not have, or may not let the backup login open.
         log.debug("Using all databases except excluded and system ones")
+        all_dbs = _list_databases(host, port, user, password)
+        if all_dbs is None:
+            log.error("Failed to query database list from %s.", host)
+            return 1
         excluded_set = set(databases_excluded) | _SYSTEM_DATABASES
         databases_to_backup = [db for db in all_dbs if db not in excluded_set]
 

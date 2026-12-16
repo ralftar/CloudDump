@@ -282,6 +282,24 @@ class TestPgSQLRunner:
 
         assert sorted(p.name for p in dest.iterdir()) == ["testdb.dump"]
 
+    def test_named_databases_are_not_listed(self, monkeypatch, tmp_path, _tmp_logfile):
+        """Named databases are dumped without reading the server's list, which needs postgres."""
+        from clouddump.job_pgsql import run_pg_dump
+
+        dest = tmp_path / "pgout"
+        calls = self._fake_dump(monkeypatch, str(dest))
+
+        def no_list(*a):
+            raise AssertionError("the server's list was read")
+
+        monkeypatch.setattr("clouddump.job_pgsql._list_databases", no_list)
+
+        rc = run_pg_dump(self._cfg(backuppath=str(dest), databases=[{"prod_nexus": None}]), _tmp_logfile)
+
+        assert rc == 0
+        assert len(calls) == 1
+        assert sorted(p.name for p in dest.iterdir()) == ["prod_nexus.dump"]
+
     def test_custom_db_retries(self, monkeypatch, tmp_path, _tmp_logfile):
         from clouddump.job_pgsql import run_pg_dump
 
