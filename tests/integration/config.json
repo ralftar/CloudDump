@@ -11,6 +11,22 @@
   "crontab": "* * * * *",
   "jobs": [
     {
+      "type": "s3",
+      "id": "test-s3",
+      "retries": 1,
+      "timeout": 120,
+      "buckets": [
+        {
+          "endpoint": "s3:9000",
+          "bucket": "photos",
+          "access_key": "testkey",
+          "secret_key": "testsecret",
+          "disable_tls": true,
+          "destination": "/backup/s3/photos"
+        }
+      ]
+    },
+    {
       "type": "pgsql",
       "id": "test-pgsql",
       "retries": 1,

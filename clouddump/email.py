@@ -208,6 +208,7 @@ _TARGET_NOUNS = {
     "rsync": ("target", "targets"),
     "azstorage": ("storage account", "storage accounts"),
     "kopia": ("repository", "repositories"),
+    "s3": ("bucket", "buckets"),
 }
 
 

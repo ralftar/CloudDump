@@ -34,6 +34,44 @@ def _tmp_logfile(tmp_path):
 # ── Azure runner ────────────────────────────────────────────────────────────
 
 
+class TestS3Runner:
+    """Tests for clouddump.job_s3.run_s3_sync."""
+
+    @staticmethod
+    def _run(monkeypatch, logfile, **overrides):
+        from clouddump.job_s3 import run_s3_sync
+
+        target = {"endpoint": "s3.example.com", "bucket": "photos", "access_key": "KEYID",
+                  "secret_key": "TOPSECRET", **overrides}
+        calls = _capture_cmd(monkeypatch, "clouddump.job_s3.run_cmd")
+        return run_s3_sync(target, logfile), calls
+
+    def test_mirrors_the_bucket_with_the_key_in_the_environment_only(self, monkeypatch, tmp_path, _tmp_logfile):
+        dest = str(tmp_path / "s3out")
+        rc, calls = self._run(monkeypatch, _tmp_logfile, destination=dest)
+
+        assert rc == 0
+        cmd, kwargs = calls[0]
+        assert cmd[:2] == ["rclone", "sync"]
+        assert cmd[-2:] == ["source:photos", dest]
+        assert "TOPSECRET" not in " ".join(cmd) and "KEYID" not in " ".join(cmd)
+        assert kwargs["env"]["RCLONE_CONFIG_SOURCE_SECRET_ACCESS_KEY"] == "TOPSECRET"
+        assert kwargs["env"]["RCLONE_CONFIG_SOURCE_ENDPOINT"] == "https://s3.example.com"
+
+    def test_without_delete_destination_nothing_local_is_deleted(self, monkeypatch, tmp_path, _tmp_logfile):
+        _, calls = self._run(monkeypatch, _tmp_logfile, destination=str(tmp_path / "o"),
+                             delete_destination=False, prefix="/2026/")
+
+        assert calls[0][0][1] == "copy"
+        assert "source:photos/2026" in calls[0][0]
+
+    def test_a_missing_key_fails_before_rclone_runs(self, monkeypatch, tmp_path, _tmp_logfile):
+        rc, calls = self._run(monkeypatch, _tmp_logfile, destination=str(tmp_path / "o"), secret_key="")
+
+        assert rc == 1
+        assert calls == []
+
+
 class TestAzureRunner:
     """Tests for clouddump.job_azure.run_az_sync."""
 

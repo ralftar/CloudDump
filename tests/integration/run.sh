@@ -68,7 +68,7 @@ echo "  Image built."
 
 # ── 2. Start fakes ──────────────────────────────────────────────────────────
 
-echo "[2/6] Starting fake services (PostgreSQL, Mailpit)..."
+echo "[2/6] Starting fake services (PostgreSQL, S3, Mailpit)..."
 $COMPOSE up -d --wait
 echo "  All services healthy."
 
@@ -138,6 +138,11 @@ check "testdb1 dump exists and non-empty"   test -s "$BACKUP_DIR/pgsql/testdb1.d
 check "testdb2 dump exists and non-empty"   test -s "$BACKUP_DIR/pgsql/testdb2.dump"
 
 echo ""
+echo "  S3 bucket:"
+check "file at the top is copied"         grep -qx one "$BACKUP_DIR/s3/photos/one.txt"
+check "file under a prefix is copied"     grep -qx two "$BACKUP_DIR/s3/photos/2026/two.txt"
+
+echo ""
 echo "  Email (SMTP via Mailpit):"
 MAIL_COUNT=$(curl -sf http://localhost:8025/api/v1/messages 2>/dev/null | python3 -c "import sys,json; print(json.load(sys.stdin).get('total',0))" 2>/dev/null || echo 0)
 check "at least one email received by Mailpit"  test "$MAIL_COUNT" -gt 0
@@ -158,6 +163,7 @@ check "azcopy list telemetry off" docker exec "$CONTAINER" azcopy list --disable
 check "pg_dump installed"        docker exec "$CONTAINER" pg_dump --version
 check "psql installed"           docker exec "$CONTAINER" psql --version
 check "kopia installed"          docker exec "$CONTAINER" kopia --version
+check "rclone installed"         docker exec "$CONTAINER" rclone version
 
 # ── Summary ──────────────────────────────────────────────────────────────────
 

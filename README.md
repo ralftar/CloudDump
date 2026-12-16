@@ -30,6 +30,7 @@ you get an email.
 | Source | Job type | Tool used | Auth |
 |--------|----------|-----------|------|
 | Azure Blob Storage | `azstorage` | [AzCopy](https://learn.microsoft.com/en-us/azure/storage/common/storage-use-azcopy-v10) | SAS token in source URL |
+| S3 bucket, at any S3-compatible provider | `s3` | [rclone](https://rclone.org/s3/) | S3 access key |
 | PostgreSQL | `pgsql` | [pg_dump / psql](https://www.postgresql.org/docs/current/app-pgdump.html) | Host, port, user, password |
 | GitHub (org or user) | `github` | [github-backup](https://github.com/josegonzalez/python-github-backup) | Personal access token |
 | Remote server (SSH) | `rsync` | [rsync](https://rsync.samba.org/) | SSH private key |
@@ -83,6 +84,7 @@ CloudDump is a single-process Python application in a Debian 13 container.
 
 ```
 config.json ──> [Orchestrator] ──> azcopy sync
+                     │          ──> rclone (S3)
                      │          ──> pg_dump / psql
                      │          ──> github-backup
                      │          ──> rsync
@@ -108,6 +110,7 @@ execution, run multiple CloudDump instances with separate configurations.
 | Tool | Source | Update mechanism |
 |------|--------|-----------------|
 | [AzCopy](https://learn.microsoft.com/en-us/azure/storage/common/storage-use-azcopy-v10) | Microsoft apt repo | Debian base image |
+| [rclone](https://rclone.org) | GitHub release, version and checksum in the Dockerfile | By hand |
 | [PostgreSQL client](https://www.postgresql.org/docs/current/app-pgdump.html) | PostgreSQL apt repo | Scheduled GitHub Action opens PR |
 | [github-backup](https://github.com/josegonzalez/python-github-backup) | pip (requirements.txt) | Dependabot (pip) |
 
