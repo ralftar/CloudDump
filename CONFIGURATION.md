@@ -143,7 +143,9 @@ The source URL includes the SAS token for authentication.
 ```
 
 - `databases`: explicit list with per-database table filters. If empty, all
-  databases are dumped (except `databases_excluded`).
+  databases are dumped (except `databases_excluded`), listed from the database
+  `postgres`; named databases are dumped without that list, so a server without
+  `postgres`, as a managed one may be, needs them named.
 - `compress`: compression inside `pg_dump` (default: `true`). The custom format
   is zlib-compressed by default, so this is not an extra pass — setting it to
   `false` passes `-Z 0` and produces a genuinely **uncompressed** dump. Set it
