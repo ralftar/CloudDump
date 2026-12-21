@@ -1,7 +1,7 @@
 FROM debian:13.7-slim
 
 # Bumped by the check-azcopy workflow (PR on each new azcopy release).
-ARG AZCOPY_VERSION=10.34.2
+ARG AZCOPY_VERSION=10.34.4
 # Kopia for the kopia job type. The checksum is the release's own, from its
 # checksums.txt; a new version changes both lines.
 ARG KOPIA_VERSION=0.23.1
